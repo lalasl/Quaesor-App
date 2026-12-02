@@ -1,7 +1,7 @@
 {
-  "name": "Quaestor – ledenbetalingen",
-  "short_name": "Quaestor",
-  "description": "Betalingen van leden bijhouden tijdens evenementen",
+  "name": "Praesidium-app",
+  "short_name": "Praesidium",
+  "description": "Kalender, taken en boekhouding van het praesidium",
   "lang": "nl",
   "start_url": "./",
   "scope": "./",
