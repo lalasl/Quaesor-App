@@ -1,4 +1,4 @@
-const CACHE = 'quaestor-v4120';
+const CACHE = 'quaestor-v4130';
 const FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -8,7 +8,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== 'qbrand').map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -17,6 +17,12 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // Icoon en manifest met het logo van de club, als de app dat al getekend heeft.
+  const u = new URL(req.url);
+  if (/\/(manifest\.webmanifest|icon-192\.png|icon-512\.png)$/.test(u.pathname)) {
+    e.respondWith(caches.open('qbrand').then(c => c.match(u.origin + u.pathname)).then(r => r || fetch(req).catch(() => caches.match(req))));
+    return;
+  }
   e.respondWith(
     fetch(req, { cache: 'no-cache' })
       .then(res => {
