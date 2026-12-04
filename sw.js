@@ -1,4 +1,4 @@
-const CACHE = 'quaestor-v4171';
+const CACHE = 'quaestor-v4180';
 const FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
