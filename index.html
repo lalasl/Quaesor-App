@@ -1594,7 +1594,7 @@ const artByKey=rk=>{rk=nkey(rk);return rk?S.art.find(a=>!a.rm&&a.keys.includes(r
 /* Regels van een bonnetje staan leesbaar in de kolom "Wat werd er gekocht": "6 × Bak Jupiler à 17,50 → voorraad; 1 × Taphuur à 25,00 → eenmalig" */
 const LNRE=/^\s*(\d+(?:[.,]\d+)?)\s*×\s*(.+?)\s+à\s+(-?\d+(?:[.,]\d+)?)\s*→\s*(voorraad|eenmalig|leeggoed)\s*$/i,LNC=new Map();
 function blines(b){const s=String(b&&b.items||'');if(!s)return [];const key=s+'|'+(b.total||0);if(LNC.has(key))return LNC.get(key);let out=[];
- const p=vrParse(s);if(p.ok){p.vr.forEach(r=>{const q=vnum(r.q),t=vnum(r.paid);if(q>0)out.push({q,name:r.name,p:t/q,k:'v'})});const lg=vnum(p.lg);if(lg>0)out.push({q:1,name:'Leeggoed',p:lg,k:'l'});
+ const p=vrParse(s);if(p.ok){p.vr.forEach(r=>{const q=vnum(r.q),t=vnum(r.paid);if(q>0)out.push({q,name:r.name,p:t/q,k:'v'})});const lg=vnum(p.lg);if(lg)out.push({q:1,name:lg<0?'Leeggoed teruggekregen':'Leeggoed',p:lg,k:'l'});
   const rest=r2x((+b.total||0)-p.vr.reduce((a,r)=>a+vnum(r.paid),0)-lg);if(rest>.005)out.push({q:1,name:String(p.rest||'').trim()||'Andere aankopen',p:rest,k:'e'})}
  else s.split(/;\s*|\r?\n/).map(x=>x.trim()).filter(Boolean).forEach(seg=>{const m=seg.match(LNRE);if(m)out.push({q:vnum(m[1]),name:m[2].trim(),p:vnum(m[3]),k:{voorraad:'v',eenmalig:'e',leeggoed:'l'}[m[4].toLowerCase()]})});
  LNC.set(key,out);return out}
@@ -2388,9 +2388,9 @@ function vBon(){const Q=role==='q',c=S.club,dv=!!(c.drv&&c.drv.b);if(FACT&&Q)ret
 let VS=null,CALC=null;
 const meMem=()=>memOf(WHO);
 /* Voorraad op een bonnetje, leesbaar in de kolom Artikelen: "4 × Bak Jupiler = 69,96 → voorraad; Leeggoed = 18,00 → leeggoed; Rest: taphuur → eenmalig" */
-const VRV_RE=/^\s*(\d+(?:[.,]\d+)?)\s*×\s*(.+?)\s*=\s*(\d+(?:[.,]\d+)?)\s*→\s*voorraad\s*$/i,VRL_RE=/^\s*leeggoed\s*=\s*(\d+(?:[.,]\d+)?)\s*→\s*leeggoed\s*$/i,VRR_RE=/^\s*rest\s*:\s*(.*?)\s*→\s*eenmalig\s*$/i;
+const VRV_RE=/^\s*(\d+(?:[.,]\d+)?)\s*×\s*(.+?)\s*=\s*(\d+(?:[.,]\d+)?)\s*→\s*voorraad\s*$/i,VRL_RE=/^\s*leeggoed\s*=\s*(-?\d+(?:[.,]\d+)?)\s*→\s*leeggoed\s*$/i,VRR_RE=/^\s*rest\s*:\s*(.*?)\s*→\s*eenmalig\s*$/i;
 function vrSer(o){const P=[];vrOn(o).forEach(r=>{const n=String(r.name||'').trim().replace(/[;→=]/g,' ').replace(/\s+/g,' ').slice(0,60),q=vnum(r.q),p=pamt(r.paid);if(n&&q>0&&p!=null&&p>=0)P.push(`${qtxt(q)} × ${n} = ${fmt2(p)} → voorraad`)});
- const lg=pamt(o.lg);if(lg>0)P.push(`Leeggoed = ${fmt2(lg)} → leeggoed`);P.push(`Rest: ${String(o.rest||'').trim().replace(/[;→]/g,' ').slice(0,60)} → eenmalig`);return P.join('; ')}
+ const lg=pamt(o.lg);if(lg)P.push(`Leeggoed = ${fmt2(lg)} → leeggoed`);P.push(`Rest: ${String(o.rest||'').trim().replace(/[;→]/g,' ').slice(0,60)} → eenmalig`);return P.join('; ')}
 function vrParse(s){const o={vr:[],lg:'',rest:'',ok:false};String(s||'').split(/;\s*/).forEach(x=>{let m;if((m=x.match(VRV_RE))){o.vr.push({name:m[2].trim(),q:qtxt(vnum(m[1])),paid:fmt2(vnum(m[3]))});o.ok=true}else if((m=x.match(VRL_RE))){o.lg=fmt2(vnum(m[1]));o.ok=true}else if((m=x.match(VRR_RE))){o.rest=m[1];o.ok=true}});return o}
 const vrOn=o=>o.vrOn===false?[]:(o.vr||[]);
 const vrSum=o=>r2x(vrOn(o).reduce((a,r)=>a+(pamt(r.paid)||0),0));
@@ -2406,18 +2406,20 @@ function vrBlock(){const o=VS;if(!o||!feat('vr'))return '';const al=[...new Set(
  <div class="seg" style="grid-template-columns:1fr 1fr"><button type="button" class="${has?'on':''}" onclick="VS.vrOn=true;if(!VS.vr.length)VS.vr.push({name:'',q:'1',paid:''});vrRe()">Ja</button><button type="button" class="${has?'':'on'}" onclick="VS.vrOn=false;vrRe()">Nee, alles is meteen op</button></div>
  ${!has&&o.vr.length?`<p class="mu" style="margin:8px 0 0;font-size:13px">${o.vr.length===1?'1 artikel staat':o.vr.length+' artikels staan'} aan de kant. Tik op <b>Ja</b> om ${o.vr.length===1?'het':'ze'} terug te zien.</p>`:''}${has?o.vr.map(row).join('')+`<button type="button" class="btn ghost" style="margin-top:8px" onclick="VS.vr.push({name:'',q:'1',paid:''});vrRe()">+ Nog iets voor de voorraad</button>`:''}
  <datalist id="vral">${al.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
- <label>Leeggoed betaald (niet verplicht)<input inputmode="decimal" value="${esc(o.lg||'')}" placeholder="0,00" oninput="VS.lg=this.value;vrPaint()"></label><p class="mu" style="margin:2px 0 0;font-size:13px">Statiegeld van bakken en vaten. Geen kost: je krijgt het terug.</p>
+ ${(()=>{const lv=pamt(o.lg)||0,neg=o.lgNeg!=null?o.lgNeg:lv<0;return `<p class="mu" style="margin:12px 0 6px"><b style="color:var(--tx)">Leeggoed (niet verplicht)</b></p><div class="seg" style="grid-template-columns:1fr 1fr"><button type="button" class="${neg?'':'on'}" onclick="lgSign(false)">Betaald</button><button type="button" class="${neg?'on':''}" onclick="lgSign(true)">Teruggekregen</button></div>
+ <input inputmode="decimal" id="vrlg" value="${lv?esc(fmt2(Math.abs(lv))):''}" placeholder="0,00" oninput="VS.lg=(VS.lgNeg?'-':'')+this.value.replace('-','');vrPaint()" style="margin-top:6px"><p class="mu" style="margin:2px 0 0;font-size:13px">${neg?'Bracht je leeggoed terug en staat dat op hetzelfde bonnetje (een min-bedrag bij leeggoed)? Vul in hoeveel je in totaal terugkreeg, min wat je betaalde voor nieuw leeggoed.':'Statiegeld van bakken en vaten. Geen kost: je krijgt het terug.'}</p>`})()}
  <div id="vrsum">${vrSumH()}</div></div>`}
 function vrSumH(){const o=VS,c=pamt(o.club)||0,v=vrSum(o),lg=pamt(o.lg)||0,r=vrRest(o),nq=vrOn(o).filter(x=>vnum(x.q)>0&&String(x.name||'').trim());
- return `<div class="vrs"><div class="row"><div>Voor de club</div><b>${eur(c)}</b></div>${v?`<div class="row"><div class="mu">waarvan voorraad${nq.length?'<div style="font-size:12.5px">'+nq.map(x=>qtxt(vnum(x.q))+' × '+esc(String(x.name).trim())).join(', ')+'</div>':''}</div><div>${eur(v)}</div></div>`:''}${lg?`<div class="row"><div class="mu">waarvan leeggoed</div><div>${eur(lg)}</div></div>`:''}
- <div class="row" style="border:0"><div class="mu">${v||lg?'rest: ':''}meteen kost van de activiteit</div><div${r<-.005?' class="neg"':''}>${eur(r)}</div></div>${r<-.005?'<p class="err" style="margin:4px 0 0">Voorraad en leeggoed samen zijn meer dan wat voor de club is. Kijk de bedragen na.</p>':''}
+ return `<div class="vrs"><div class="row"><div>Voor de club</div><b>${eur(c)}</b></div>${v?`<div class="row"><div class="mu">waarvan voorraad${nq.length?'<div style="font-size:12.5px">'+nq.map(x=>qtxt(vnum(x.q))+' × '+esc(String(x.name).trim())).join(', ')+'</div>':''}</div><div>${eur(v)}</div></div>`:''}${lg?`<div class="row"><div class="mu">${lg<0?'leeggoed teruggekregen':'waarvan leeggoed'}</div><div>${lg<0?'+ '+eur(-lg):eur(lg)}</div></div>`:''}
+ <div class="row" style="border:0"><div class="mu">${v||lg?'rest: ':''}meteen kost van de activiteit</div><div${r<-.005?' class="neg"':''}>${eur(r)}</div></div>${r<-.005?'<p class="err" style="margin:4px 0 0">Voorraad en leeggoed samen zijn meer dan wat voor de club is. Kijk de bedragen na. Kreeg je leeggoed terug? Kies dan bij Leeggoed „Teruggekregen”.</p>':''}
  ${r>.005?`<label style="margin-top:6px">Wat was die ${eur(r)}? (niet verplicht)<input value="${esc(o.rest||'')}" placeholder="bv. taphuur, zeil, ijs" oninput="VS.rest=this.value"></label>`:''}</div>`}
+function lgSign(n){if(!VS)return;VS.lgNeg=n;const v=Math.abs(pamt(VS.lg)||0);VS.lg=v?(n?'-':'')+fmt2(v):'';vrRe()}
 function vrRe(){const e=$('#vrbox');if(e)e.outerHTML=vrBlock()}
 function vrPaint(i){if(i!=null){const r=VS.vr[i];if(r){const a=artOf(r.name),u=a?a.unit:artGuess(r.name||'').unit,q=vnum(r.q),p=pamt(r.paid),e=$('#vrp'+i),un=$('#vru'+i);if(un)un.textContent=plu(u||'stuk',2);if(e)e.innerHTML=q>0&&p>0?'= <b style="color:var(--tx)">'+eur(r2x(p/q))+' per '+esc(u||'stuk')+'</b>':'Tel zoals je het later telt (bv. in bakken). Vul in wat je er samen voor betaalde, zonder leeggoed.'}}
  const s=$('#vrsum');if(s&&!(document.activeElement&&s.contains(document.activeElement)))s.innerHTML=vrSumH()}
 function vrQ(i,d){const r=VS.vr[i];if(!r)return;r.q=qtxt(Math.max(0,vnum(r.q)+d));const e=$('#vrq'+i);if(e)e.value=r.q;vrPaint(i)}
 function vrCheck(o){for(const r of vrOn(o)){const n=String(r.name||'').trim(),q=vnum(r.q),p=pamt(r.paid);if(!n&&!q&&!p)continue;if(!n)return 'Vul in wat er in de voorraad kwam';if(!(q>0))return 'Vul in hoeveel '+n+' erbij kwam';if(p==null||p<0)return 'Vul in wat je samen betaalde voor '+n}
- if(vrRest(o)<-.005)return 'Voorraad en leeggoed samen zijn meer dan wat voor de club is';return ''}
+ if(vrRest(o)<-.005)return 'Voorraad en leeggoed samen zijn meer dan wat voor de club is. Kreeg je leeggoed terug? Kies dan bij Leeggoed „Teruggekregen”';return ''}
 function vrLearn(o){vrOn(o).forEach(r=>{if(String(r.name||'').trim()&&vnum(r.q)>0)artEnsure(r.name,'v')})}
 const vrClean=o=>{o.vr=vrOn(o).filter(r=>String(r.name||'').trim()&&vnum(r.q)>0);return o};
 
@@ -2495,7 +2497,7 @@ function bonForm(){const b=BON,c=S.cats,Q=role==='q',st=b.step||1,tot=pamt(b.tot
  <div class="row"><div>Winkel</div><b>${esc(b.shop)} · ${esc(fdt(b.date))}</b></div><div class="row"><div>Totaal bonnetje</div><div>${eur(tot)}</div></div>
  <div class="row"><div>Voor de club</div><b>${eur(pamt(b.club)||0)}</b></div><div class="row"><div>Betaald door</div><div>${esc(pv)}</div></div>
  <div class="row"><div>Activiteit</div><div>${esc(b.s||b.h||'nog niet gekozen')}</div></div>
- ${L.vr.length?`<div class="row"><div>In de voorraad</div><div style="text-align:right">${L.vr.map(r=>'+'+qtxt(vnum(r.q))+' '+esc(r.name)).join('<br>')}</div></div>`:''}${pamt(b.lg)>0?`<div class="row"><div>Leeggoed</div><div>${eur(pamt(b.lg))}</div></div>`:''}
+ ${L.vr.length?`<div class="row"><div>In de voorraad</div><div style="text-align:right">${L.vr.map(r=>'+'+qtxt(vnum(r.q))+' '+esc(r.name)).join('<br>')}</div></div>`:''}${pamt(b.lg)?`<div class="row"><div>Leeggoed${pamt(b.lg)<0?' teruggekregen':''}</div><div>${eur(pamt(b.lg))}</div></div>`:''}
  ${b.text?`<details><summary>Gelezen tekst tonen</summary><textarea readonly rows="6">${esc(b.text)}</textarea></details>`:''}
  <button class="btn" style="margin-top:10px" onclick="bonSubmit(0)">Indienen</button>${Q&&b.paid!=='nee'?'<button class="btn ghost" style="margin-top:8px" onclick="bonSubmit(1)">Indienen en meteen inboeken</button>':''}<button class="btn ghost" style="margin-top:8px" onclick="BON.step=3;render()">Terug</button></div>`}
 function bonSubmit(now){const b=BON;if(!b)return;for(const s of [1,2,3]){const e=bonChk(s);if(e){b.step=s;render();return toast(e)}}
@@ -2503,7 +2505,7 @@ function bonSubmit(now){const b=BON;if(!b)return;for(const s of [1,2,3]){const e
  if(b.pay==='adv'){const am=memOf(b.advn);advN=am.name;try{localStorage.setItem('qadv',advN)}catch(e){}}
  const ib=advN&&b.iban&&bonNeedIb()?ibanFmt(b.iban):'';vrClean(b);
  const nb={k:'',s:b.s||'',iban:ib,id:b.id,date:b.date||today(),shop:b.shop.trim().slice(0,80),total:club,full:Math.abs(club-tot)>.004?tot:0,items:feat('vr')?vrSer(b).slice(0,2000):'',desc:String(b.desc||'').trim().slice(0,200),h:b.h||'',who:WHO,ts:Date.now(),status:'Nieuw',txid:'',adv:advN,pay:b.pay,synced:false,dirty:false,mine:true};
- if(nb.items&&!vrParse(nb.items).vr.length&&!(pamt(b.lg)>0)&&!String(b.rest||'').trim())nb.items=vrSer({vr:[],lg:'',rest:''});
+ if(nb.items&&!vrParse(nb.items).vr.length&&!pamt(b.lg)&&!String(b.rest||'').trim())nb.items=vrSer({vr:[],lg:'',rest:''});
  if(!phPut(nb.id,b.photo))return toast('Te weinig opslagruimte op dit toestel voor de foto. Synchroniseer eerst de vorige bonnetjes.');
  if(ib){const m=memOf(advN);if(m&&!m.iban){m.iban=ib;m.ibanDirty=true}}
  S.bons.push(nb);vrLearn(b);BON=null;VS=null;UPF=null;save();queueSync();if(now)return bonBook(nb.id);render();toTop();toast(b.paid==='nee'?'Ingediend: de Quaestor betaalt ze':'Bonnetje ingediend')}
